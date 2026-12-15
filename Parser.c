@@ -361,7 +361,8 @@ int JPGParser(jpgimage *newimage, char *imagepath)
     byte b2 = fgetc(originaljpg);
     if (!(b1 == 0xFF && b2 == 0xD8))
     {
-        printf("this is not jpeg nigga");
+        printf("this is not jpeg");
+        return 1;
     }
 
     while (1)
