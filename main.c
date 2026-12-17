@@ -14,7 +14,7 @@ int main(){
     if (Steg(input_image)){
         return 0;
     }
-    printf("Enter output jpg file name\n(remember to include .txt): ");
+    printf("Enter output jpg file name\n(remember to include .jpg): ");
     scanf("%s",buffer);
 
     buildjpg(buffer,input_image);

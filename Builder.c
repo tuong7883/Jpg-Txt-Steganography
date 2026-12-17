@@ -357,24 +357,18 @@ int Startscan(FILE *newimage, jpgimage *image)
                         }
                         else
                         {
-                            if (coef < 0)
-                            {
-                                S = (int)log2(abs(coef)) + 1;
-                            }
-                            else
-                            {
-                                S = (int)log2(coef) + 1;
-                            }
+                            
+                            S = (int)log2(abs(coef)) + 1;
                             insertbits(&bitstream, &streamlength, image->EncodeHuffTable[0][Dest][S][0], image->EncodeHuffTable[0][Dest][S][1]);
                             putbittofile(&bitstream, &streamlength, newimage);
                             if (coef < 0)
                             {
-                                insertbits(&bitstream, &streamlength, ~(abs(coef) - (1 << (S - 1))), S);
+                                insertbits(&bitstream, &streamlength, ((1 <<S)-1) +coef, S);
                                 putbittofile(&bitstream, &streamlength, newimage);
                             }
                             else
                             {
-                                insertbits(&bitstream, &streamlength, coef - (1 << (S - 1)), S);
+                                insertbits(&bitstream, &streamlength, ~(((1 <<S)-1) -coef), S);
                                 putbittofile(&bitstream, &streamlength, newimage);
                             }
                         }
@@ -393,25 +387,19 @@ int Startscan(FILE *newimage, jpgimage *image)
                                 putbittofile(&bitstream, &streamlength, newimage);
                                 R -= 16;
                             }
-                            if (coef < 0)
-                            {
-                                S = (int)log2(abs(coef)) + 1;
-                            }
-                            else
-                            {
-                                S = (int)log2(coef) + 1;
-                            }
+                            S = (int)log2(abs(coef)) + 1;
                             int RS = (R << 4) | S;
+                            
                             insertbits(&bitstream, &streamlength, image->EncodeHuffTable[1][Dest][RS][0], image->EncodeHuffTable[1][Dest][RS][1]);
                             putbittofile(&bitstream, &streamlength, newimage);
                             if (coef < 0)
                             {
-                                insertbits(&bitstream, &streamlength, ~(abs(coef) - (1 << (S - 1))), S);
+                                insertbits(&bitstream, &streamlength, ((1 <<S)-1) +coef, S);
                                 putbittofile(&bitstream, &streamlength, newimage);
                             }
                             else
                             {
-                                insertbits(&bitstream, &streamlength, coef - (1 << (S - 1)), S);
+                                insertbits(&bitstream, &streamlength, ~(((1 <<S)-1) -coef), S);
                                 putbittofile(&bitstream, &streamlength, newimage);
                             }
                             R = 0;
@@ -425,6 +413,10 @@ int Startscan(FILE *newimage, jpgimage *image)
                 }
             }
         }
+    }
+    if (streamlength > 0){
+        insertbits(&bitstream, &streamlength,0xFF , 8);
+        putbittofile(&bitstream, &streamlength, newimage);
     }
 }
 int buildjpg(char *outputname, jpgimage *image)

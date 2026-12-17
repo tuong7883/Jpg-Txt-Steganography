@@ -103,21 +103,21 @@ int SOFreader(jpgimage *image, FILE *originaljpg)
         image->CoefficientDiffs[0] = malloc(image->nMCUs * sizeof(int *) * image->blocks[0]);
         for (int i = 0; i < (image->nMCUs) * image->blocks[0]; i++)
         {
-            image->CoefficientDiffs[0][i] = malloc(sizeof(int) * 64);
+            image->CoefficientDiffs[0][i] = calloc(64,sizeof(int));
         }
     }
     if (image->blocks[1] != 0) {
         image->CoefficientDiffs[1] = malloc(image->nMCUs * sizeof(int *) * image->blocks[1]);
         for (int i = 0; i < (image->nMCUs) * image->blocks[1]; i++)
         {
-            image->CoefficientDiffs[1][i] = malloc(sizeof(int) * 64);
+            image->CoefficientDiffs[1][i] = calloc(64,sizeof(int));
         }
     }
     if (image->blocks[2] != 0) {
         image->CoefficientDiffs[2] = malloc(image->nMCUs * sizeof(int *) * image->blocks[2]);
         for (int i = 0; i < (image->nMCUs) * image->blocks[2]; i++)
         {
-            image->CoefficientDiffs[2][i] = malloc(sizeof(int) * 64);
+            image->CoefficientDiffs[2][i] = calloc(64,sizeof(int));
         }
     }
     return 0;
@@ -182,7 +182,7 @@ void fillbitstream(int* stream, int* bitstreamlength,FILE *originaljpg)
         if (c == 0xFF)
         {
             if (fgetc(originaljpg) != 0){
-
+                printf("tripped");
                 *bitstreamlength += 8;
                 *stream = (*stream << 16) | 0xFFFF;
                 fseek(originaljpg,-2,SEEK_CUR);
@@ -209,7 +209,7 @@ int Scann(jpgimage *image, FILE *originaljpg, scaninfo info)
 {
     int bitstreamlength = 0;
     int stream = 0;
-
+    int EObandruns = 0;
     for (int curMCU = 0; curMCU < image->nMCUs; curMCU++)
     {
         for (int curcomp = 0; curcomp < info.ncomps; curcomp++)
@@ -217,7 +217,10 @@ int Scann(jpgimage *image, FILE *originaljpg, scaninfo info)
             int comp = info.order[curcomp];
             for (int block = 0; block < image->blocks[comp]; block++)
             {
-                
+                if (EObandruns > 0){
+                    EObandruns -= 1;
+                    continue;
+                }
                 for (int grid = info.SS; grid <= info.SE; grid++)
                 {
                     fillbitstream(&stream,&bitstreamlength,originaljpg);
@@ -231,17 +234,16 @@ int Scann(jpgimage *image, FILE *originaljpg, scaninfo info)
                         
                         if (S == 0)
                         {
-                            image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] = 0;
+
                         }
                         else
                         {
                             fillbitstream(&stream,&bitstreamlength,originaljpg);
                             int a =   streamextract(&stream,&bitstreamlength,S);
-                            if (a >> (S-1) == 1){
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] = -( ((~a) & ((1 << (S)) -1)) + (1 << (S -1))) ;
+                            if (a >> (S - 1)  == 0){
+                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] += (- ((1 << S) -1) + a) << info.Al;
                             } else {
-                                
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] = a + (1 << (S -1)) ;
+                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] +=  ((1 << (S -1)) + (a &(( 1 << (S-1)) - 1)))<< info.Al;
                             }
                         }
 
@@ -260,39 +262,34 @@ int Scann(jpgimage *image, FILE *originaljpg, scaninfo info)
                         streamextract(&stream,&bitstreamlength,huffsymlength);
                         if (RS == 0)
                         {
-                            for (int i = grid ; i <=info.SE;i++){
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block ][i] = 0;
-                            }
                             grid = info.SE;
                         }
                         else if (RS == 0xF0)
                         {
                             
                             grid = grid + 15;
-                            for (int i = grid - 15 ;i <= grid ; i++){
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][i] = 0;
-                            }
+                            
                             
                         }
                         else if (S == 0)
                         {
-                            
+                            fillbitstream(&stream,&bitstreamlength,originaljpg);
+                            int a = streamextract(&stream,&bitstreamlength,R);
+                            EObandruns =    (1 << (R-1 ))+ a - 1;
+                            grid = info.SE;
                         }
                         else
                         {
                             grid += R;
-                            for (int i = grid - R ;i < grid ; i++){
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][i] = 0;
-                            }
+                            
                             fillbitstream(&stream,&bitstreamlength,originaljpg);
                             int a =  streamextract(&stream,&bitstreamlength,S);
-                            if (a >> (S-1) == 1){
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] = -( ((~a) & ((1 << (S)) -1)) + (1 << (S -1))) ;
-
+                            if (a >> (S - 1)  == 0){
+                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] += (- ((1 << S) -1) + a) << info.Al;
                             } else {
-                                
-                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] = a + (1 << (S -1)) ;
+                                image->CoefficientDiffs[comp][curMCU * (image->blocks[comp]) + block][grid] +=  ((1 << (S -1)) + (a &(( 1 << (S-1)) - 1)))<< info.Al;
                             }
+                            
                             
                             
                         }
@@ -375,7 +372,7 @@ int JPGParser(jpgimage *newimage, char *imagepath)
                 printf("Parsing failed\n");
             }
         }
-        else if (b1 == 0xFF && b2 == 0xC0)
+        else if ((b1 == 0xFF && b2 == 0xC0) || (b1 == 0xFF && b2 == 0xC2))
         {
             if (SOFreader(newimage, originaljpg)){
                 printf("Parsing failed\n");
@@ -395,10 +392,16 @@ int JPGParser(jpgimage *newimage, char *imagepath)
         }
         else if (b1 == 0xFF && b2 == 0xD9)
         {
+            printf("success");
             return 0;
+        } 
+        else if (b1 == 0xFF){
+            int payloadlength = fgetc(originaljpg) * 256 + fgetc(originaljpg);
+            fseek(originaljpg,payloadlength - 2,SEEK_CUR);
         }
         else
         {
+            unsigned long long a = ftell(originaljpg);
             printf("Parsing failed\n");
             return 1;
         }
